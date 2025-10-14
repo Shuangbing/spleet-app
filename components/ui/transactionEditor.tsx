@@ -202,6 +202,7 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
           <Input
             placeholder={t("enterAmountPlaceholder")}
             type="number"
+            inputMode="decimal"
             value={amount ? String(amount) : ""}
             onChange={(event) => setAmount(Number(event.target.value))}
           />
