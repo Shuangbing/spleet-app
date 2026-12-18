@@ -1,17 +1,21 @@
-import { useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import React from "react";
 import { Card, CardDescription, CardHeader } from "./card";
 import { Avatar } from "./avatar";
 import { RightArrow } from "../icons/RightArrow";
-import { PaymentSuggestion } from "@/lib/utils";
+import type { PaymentSuggestion } from "@/lib/settlement";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 interface PaymentSuggestionListProps {
   suggestions: PaymentSuggestion[];
+  currency?: string;
 }
 
 const PaymentSuggestionList: React.FC<PaymentSuggestionListProps> = ({
   suggestions,
+  currency,
 }) => {
+  const locale = useLocale();
   return (
     <Card className="mb-6">
       <CardHeader className="p-4">
@@ -42,7 +46,9 @@ const PaymentSuggestionList: React.FC<PaymentSuggestionListProps> = ({
               </div>
               <div className="flex items-end flex-col">
                 <div className="font-medium text-green-500">
-                  ￥{Math.ceil(suggestion.amount)}
+                  {currency
+                    ? formatCurrencyAmount(suggestion.amount, currency, locale)
+                    : `￥${Math.ceil(suggestion.amount)}`}
                 </div>
               </div>
             </div>

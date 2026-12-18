@@ -8,8 +8,10 @@ import {
   CardTitle,
 } from "./card";
 import { Avatar } from "./avatar";
-import { Participant, Transaction } from "@/lib/redis";
+import type { Participant, Transaction } from "@/lib/redis";
 import { cn, postData, deleteRequest } from "@/lib/utils";
+import { getCurrencyDigits, getCurrencyOptions, toMinorUnits } from "@/lib/currency";
+import CurrencySelect from "./currencySelect";
 import { Label } from "./label";
 import {
   Select,
@@ -21,7 +23,7 @@ import {
 import { Checkbox } from "./checkbox";
 import { Input } from "./input";
 import { Button } from "./button";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useOverlay } from "@/app/context/OverlayContext";
 
 interface transactionEditorProps {
@@ -29,6 +31,7 @@ interface transactionEditorProps {
   billId: string;
   transaction: Transaction | null;
   participants: Participant[];
+  currencies?: string[];
   handleBackButtonClick: () => void;
   handleAddTransactionButtonClick: () => void;
 }
@@ -38,12 +41,17 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
   transaction,
   billId,
   participants,
+  currencies,
   handleBackButtonClick,
   handleAddTransactionButtonClick,
 }) => {
   const t = useTranslations("BillPage");
+  const locale = useLocale();
+  const singleCurrency = currencies?.length === 1 ? currencies[0] : undefined;
+  const isMultiCurrency = (currencies?.length ?? 0) > 1;
   const [payer, setPayer] = useState("");
-  const [amount, setAmount] = useState(0);
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(transaction?.currency ?? singleCurrency ?? "");
   const [description, setDescription] = useState("");
   const [selectedBeneficiaries, setSelectedBeneficiaries] = useState<string[]>(
     []
@@ -71,8 +79,18 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
       return;
     }
 
-    if (amount === 0) {
+    if (isMultiCurrency && !currency) {
+      showOverlay(t("currencyRequired"));
+      return;
+    }
+
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       showOverlay(t("amountRequired"));
+      return;
+    }
+    if (currency && toMinorUnits(numericAmount, currency) === null) {
+      showOverlay(t("invalidCurrencyAmount", { currency, digits: getCurrencyDigits(currency) }));
       return;
     }
 
@@ -84,8 +102,9 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
     const data = {
       payer,
       beneficiaries: selectedBeneficiaries,
-      amount,
+      amount: numericAmount,
       description,
+      ...(currency ? { currency } : {}),
     };
     try {
       const endpoint =
@@ -93,13 +112,9 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
           ? `/api/bill/${billId}`
           : `/api/bill/${billId}/transaction/${transaction?.id}`;
       await postData(endpoint, data);
-      setPayer("");
-      setSelectedBeneficiaries([]);
-      setAmount(0);
-      setDescription("");
       handleAddTransactionButtonClick();
     } catch (e) {
-      showOverlay(`Failed! ${e}`);
+      showOverlay(t("saveTransactionError"));
     }
   };
 
@@ -116,10 +131,11 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
     if (editorType === "edit" && transaction) {
       setPayer(transaction.payer_id);
       setSelectedBeneficiaries(transaction.beneficiary_ids);
-      setAmount(transaction.amount);
+      setAmount(String(transaction.amount));
       setDescription(transaction.description);
     }
-  }, [editorType, transaction]);
+    setCurrency(transaction?.currency ?? singleCurrency ?? "");
+  }, [editorType, transaction, singleCurrency]);
 
   return (
     <Card>
@@ -197,14 +213,31 @@ const TransactionEditor: React.FC<transactionEditorProps> = ({
             ))}
           </div>
         </div>
+        {isMultiCurrency && currencies ? (
+          <div className="grid gap-2">
+            <Label htmlFor="transaction-currency">{t("currencyLabel")}</Label>
+            <CurrencySelect
+              id="transaction-currency"
+              options={getCurrencyOptions(currencies, locale)}
+              placeholder={t("selectCurrency")}
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+            />
+          </div>
+        ) : null}
         <div className="grid gap-2">
-          <Label>{t("amountLabel")}</Label>
+          <Label htmlFor="transaction-amount">
+            {t("amountLabel")}{singleCurrency ? ` (${singleCurrency})` : null}
+          </Label>
           <Input
+            id="transaction-amount"
             placeholder={t("enterAmountPlaceholder")}
             type="number"
             inputMode="decimal"
-            value={amount ? String(amount) : ""}
-            onChange={(event) => setAmount(Number(event.target.value))}
+            min="0"
+            step="any"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
           />
         </div>
         <div className="grid gap-2">

@@ -1,9 +1,11 @@
 import React from "react";
-import { Card, CardContent, CardDescription, CardHeader } from "./card";
+import { Card, CardContent } from "./card";
 import { Avatar } from "./avatar";
 import { RightArrow } from "../icons/RightArrow";
-import { Participant, Transaction } from "@/lib/redis";
+import type { Participant, Transaction } from "@/lib/redis";
+import { formatCurrencyAmount } from "@/lib/currency";
 import { timestampToString } from "@/lib/utils";
+import { useLocale } from "next-intl";
 
 interface TransactionItemProps {
   transaction: Transaction;
@@ -20,6 +22,7 @@ const TransactionItem: React.FC<TransactionItemProps> = ({
   participants,
   onClick,
 }) => {
+  const locale = useLocale();
   return (
     <Card onClick={onClick}>
       <CardContent className="grid gap-2 p-4">
@@ -49,7 +52,9 @@ const TransactionItem: React.FC<TransactionItemProps> = ({
               {timestampToString(transaction.timestamp)}
             </div>
             <div className="font-medium text-green-500">
-              ￥{transaction.amount}
+              {transaction.currency
+                ? formatCurrencyAmount(transaction.amount, transaction.currency, locale)
+                : `￥${transaction.amount}`}
             </div>
           </div>
         </div>

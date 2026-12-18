@@ -38,7 +38,18 @@
     "participantNameRequired": "参加者の名前の入力は必須です",
     "atLeastOneParticipant": "グループ参加者は最低でも一人が必要です",
     "creationFailed": "グループ作成できませんでした",
-    "creationError": "グループ作成が失敗しました"
+    "creationError": "グループ作成が失敗しました",
+    "currencyModeLabel": "精算モード",
+    "singleCurrencyMode": "単一通貨",
+    "multiCurrencyMode": "複数通貨",
+    "currencyLabel": "通貨",
+    "supportedCurrencies": "対応通貨",
+    "multiCurrencyHelp": "通貨を2種類以上追加してください。換算は行わず、通貨ごとに精算します。",
+    "selectCurrency": "通貨を選択",
+    "addCurrency": "通貨を追加",
+    "removeCurrency": "{code} を削除",
+    "atLeastTwoCurrencies": "複数通貨モードでは通貨が2種類以上必要です。",
+    "backButton": "戻る"
   },
   "BillPage": {
     "addTransactionTitle": "新しい立替",
@@ -60,6 +71,12 @@
     "payerInfoRequired": "支払者を選択してください",
     "beneficiariesRequired": "受益者を選択してください",
     "amountRequired": "金額を入力してください",
-    "descriptionRequired": "説明を入力してください"
+    "descriptionRequired": "説明を入力してください",
+    "currencyLabel": "通貨",
+    "selectCurrency": "通貨を選択",
+    "currencyRequired": "この立替の通貨を選択してください。",
+    "invalidCurrencyAmount": "{currency} の有効な金額を入力してください（小数点以下 {digits} 桁まで）。",
+    "saveTransactionError": "立替記録を保存できませんでした。",
+    "noPaymentsNeeded": "支払いは不要です。"
   }
 }

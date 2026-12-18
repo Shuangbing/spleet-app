@@ -6,18 +6,20 @@ import {
   CardTitle,
 } from "./card";
 import { Avatar } from "./avatar";
-import { Participant, Transaction } from "@/lib/redis";
+import type { Participant } from "@/lib/redis";
 
 interface BillHeaderProps {
   billName: string;
   participants: Participant[];
+  currencies?: string[];
 }
 
-const BillHeader: React.FC<BillHeaderProps> = ({ billName, participants }) => {
+const BillHeader: React.FC<BillHeaderProps> = ({ billName, participants, currencies }) => {
   return (
     <Card className="mb-6">
       <CardHeader>
         <CardTitle className="mb-2">{billName}</CardTitle>
+        {currencies && <CardDescription>{currencies.join(" / ")}</CardDescription>}
         <CardDescription className="flex flex-wrap gap-1">
           {participants.map((participant) => (
             <Avatar

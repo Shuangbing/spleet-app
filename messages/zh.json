@@ -38,7 +38,18 @@
     "participantNameRequired": "参与者名称是必需的",
     "atLeastOneParticipant": "群组至少需要一个参与者",
     "creationFailed": "无法创建群组",
-    "creationError": "群组创建失败"
+    "creationError": "群组创建失败",
+    "currencyModeLabel": "结算模式",
+    "singleCurrencyMode": "单货币",
+    "multiCurrencyMode": "多货币",
+    "currencyLabel": "货币",
+    "supportedCurrencies": "支持的货币",
+    "multiCurrencyHelp": "请添加至少两种货币。各币种独立结算，不进行汇率换算。",
+    "selectCurrency": "选择货币",
+    "addCurrency": "添加货币",
+    "removeCurrency": "移除 {code}",
+    "atLeastTwoCurrencies": "多货币模式至少需要添加两种货币。",
+    "backButton": "返回"
   },
   "BillPage": {
     "addTransactionTitle": "新建花费记录",
@@ -60,6 +71,12 @@
     "payerInfoRequired": "请选择支付者",
     "beneficiariesRequired": "请选择受益人",
     "amountRequired": "请输入金额",
-    "descriptionRequired": "请输入描述信息"
+    "descriptionRequired": "请输入描述信息",
+    "currencyLabel": "货币",
+    "selectCurrency": "选择货币",
+    "currencyRequired": "请选择这笔花费的货币。",
+    "invalidCurrencyAmount": "请输入有效的 {currency} 金额（最多 {digits} 位小数）。",
+    "saveTransactionError": "花费记录保存失败。",
+    "noPaymentsNeeded": "无需付款。"
   }
 }

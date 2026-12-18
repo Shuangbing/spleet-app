@@ -1,8 +1,9 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { Bill, Transaction } from "@/lib/redis";
+import type { Bill, Transaction } from "@/lib/redis";
 import { Button } from "@/components/ui/button";
-import { fetchData, generatePaymentSuggestions } from "@/lib/utils";
+import { fetchData } from "@/lib/utils";
+import { generateSettlementGroups } from "@/lib/settlement";
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useSWRConfig } from "swr";
@@ -39,21 +40,14 @@ export default function BillPage({ params }: { params: { id: string } }) {
     }
   }, [data]);
 
-  const paymentSuggestions = useMemo(
-    () =>
-      generatePaymentSuggestions(
-        data?.participants || [],
-        data?.transactions || []
-      ),
-    [data?.participants, data?.transactions]
-  );
+  const settlementGroups = useMemo(() => data ? generateSettlementGroups(data) : [], [data]);
 
   useEffect(() => {
     if (!data) {
       return;
     }
     updateRecentBills({ id: billId, name: data.bill_name });
-  }, [data]);
+  }, [billId, data]);
 
   if (!data) {
     return null;
@@ -65,6 +59,7 @@ export default function BillPage({ params }: { params: { id: string } }) {
         <BillHeader
           billName={data.bill_name}
           participants={data.participants}
+          currencies={data.currencies}
         />
         {!isOpenTransactionEditor ? (
           <>
@@ -100,15 +95,23 @@ export default function BillPage({ params }: { params: { id: string } }) {
                   ))}
               </div>
 
-              {paymentSuggestions.length > 0 ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-semibold">
-                      {t("paymentSuggestionsTitle")}
-                    </h2>
-                  </div>
-                  <PaymentSuggestionList suggestions={paymentSuggestions} />
-                </>
+              {data.transactions.length > 0 && (data.currency_mode === "multi" ||
+                settlementGroups.some(({ suggestions }) => suggestions.length > 0)) ? (
+                <section className="grid gap-3">
+                  <h2 className="text-xl font-semibold">{t("paymentSuggestionsTitle")}</h2>
+                  {settlementGroups.map(({ currency, suggestions }) => (
+                    <div key={currency ?? "legacy-jpy"}>
+                      {data.currency_mode === "multi" && (
+                        <h3 className="mb-2 font-semibold">{currency}</h3>
+                      )}
+                      {suggestions.length ? (
+                        <PaymentSuggestionList currency={currency} suggestions={suggestions} />
+                      ) : (
+                        <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{t("noPaymentsNeeded")}</p>
+                      )}
+                    </div>
+                  ))}
+                </section>
               ) : null}
             </div>
           </>
@@ -119,6 +122,7 @@ export default function BillPage({ params }: { params: { id: string } }) {
             editorType={editorType}
             billId={billId}
             participants={data.participants}
+            currencies={data.currencies}
             transaction={currentTransaction}
             handleAddTransactionButtonClick={handleAddTransactionButtonClick}
             handleBackButtonClick={() => setOpenTransactionEditor(false)}

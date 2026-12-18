@@ -1,8 +1,7 @@
 
-import { RedisClient } from "@/lib/redis";
-import { createFailedNextResponse, createSuccessNextResponse, generateUuid } from "@/lib/utils";
-import { Bill } from "@/lib/redis";
-import { z } from "zod";
+import { RedisClient, type Bill } from "@/lib/redis";
+import { createFailedNextResponse, createSuccessNextResponse } from "@/lib/utils";
+import { transactionInput } from "@/lib/billInput";
 
 const redisClient = new RedisClient();
 
@@ -24,21 +23,7 @@ export async function POST(req: Request,
     return createFailedNextResponse({ message: 'transaction not found' })
   }
 
-  const currentParticipants = currentBill?.participants.map((participant) => participant.id)
-
-  const schema = z.object({
-    payer: z.string({ message: 'payer is required' }).refine((val) => currentParticipants.includes(val), {
-      message: "payer not found",
-    }),
-    beneficiaries: z.string({ message: 'beneficiaries is required' }).refine((val) => currentParticipants.includes(val), {
-      message: "beneficiarie not found",
-    }).array().nonempty({ message: 'beneficiaries must contain at least 1 people' }),
-    amount: z.number({ message: 'amount is required' }).min(0),
-    description: z.string({ message: 'description is required' }).max(100, { message: 'description max 100 chars' })
-  });
-
-
-  const response = schema.safeParse(await req.json());
+  const response = transactionInput(currentBill).safeParse(await req.json());
 
   if (!response.success) {
     const { errors } = response.error;
@@ -46,16 +31,9 @@ export async function POST(req: Request,
     return createFailedNextResponse({ message: combinedMessages })
   }
 
-  const { payer, beneficiaries, amount, description } = response.data;
-
-
-
   const value = {
     id: currentTransaction.id,
-    payer_id: payer,
-    beneficiary_ids: [...beneficiaries],
-    amount,
-    description,
+    ...response.data,
     timestamp: Date.now(),
   }
 

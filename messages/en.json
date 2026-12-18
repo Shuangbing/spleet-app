@@ -38,7 +38,18 @@
     "participantNameRequired": "Participant name input is required",
     "atLeastOneParticipant": "At least one participant is required for the group",
     "creationFailed": "Failed to create the group",
-    "creationError": "Group creation failed"
+    "creationError": "Group creation failed",
+    "currencyModeLabel": "Settlement mode",
+    "singleCurrencyMode": "Single currency",
+    "multiCurrencyMode": "Multiple currencies",
+    "currencyLabel": "Currency",
+    "supportedCurrencies": "Supported currencies",
+    "multiCurrencyHelp": "Add at least two currencies. Each is settled separately, without conversion.",
+    "selectCurrency": "Choose a currency",
+    "addCurrency": "Add currency",
+    "removeCurrency": "Remove {code}",
+    "atLeastTwoCurrencies": "Add at least two currencies to use multi-currency mode.",
+    "backButton": "Back"
   },
   "BillPage": {
     "addTransactionTitle": "New Transaction",
@@ -60,6 +71,12 @@
     "payerInfoRequired": "Please select the payer.",
     "beneficiariesRequired": "Please select the beneficiaries.",
     "amountRequired": "Please enter the amount.",
-    "descriptionRequired": "Please enter a description."
+    "descriptionRequired": "Please enter a description.",
+    "currencyLabel": "Currency",
+    "selectCurrency": "Choose a currency",
+    "currencyRequired": "Choose a currency for this transaction.",
+    "invalidCurrencyAmount": "Enter a valid {currency} amount (at most {digits} decimal places).",
+    "saveTransactionError": "The transaction could not be saved.",
+    "noPaymentsNeeded": "No payments needed."
   }
 }

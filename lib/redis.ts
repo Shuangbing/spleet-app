@@ -9,16 +9,21 @@ export interface Transaction {
   id: string,
   description: string;
   amount: number;
+  currency?: string;
   payer_id: string;
   beneficiary_ids: string[];
   timestamp: number;
 }
 
-export interface Bill {
+// Existing groups have no currency settings and retain the original yen behavior.
+export type Bill = {
   bill_name: string;
   participants: Participant[]
   transactions: Transaction[]
-}
+} & (
+  | { currency_mode?: undefined; currencies?: undefined }
+  | { currency_mode: "single" | "multi"; currencies: string[] }
+)
 
 export class RedisClient {
   constructor(private redis = new Redis({
