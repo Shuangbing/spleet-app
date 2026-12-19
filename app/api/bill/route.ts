@@ -1,6 +1,6 @@
 
 import { RedisClient, type Bill } from "@/lib/redis";
-import { createFailedNextResponse, createSuccessNextResponse, generateUuid } from "@/lib/utils";
+import { createFailedNextResponse, createSuccessNextResponse, generateUuid } from "@/lib/apiResponse";
 
 import { z } from "zod";
 import { currencySettingsInput } from "@/lib/billInput";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     participants: z.string({ message: 'participants name is required' }).min(1).max(50).array().nonempty({ message: 'participants must contain at least 1 people' }).max(50),
   }).and(currencySettingsInput);
 
-  const response = schema.safeParse(await req.json());
+  const response = schema.safeParse(await req.json().catch(() => null));
 
   if (!response.success) {
     const { errors } = response.error;

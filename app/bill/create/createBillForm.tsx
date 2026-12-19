@@ -1,299 +1,191 @@
 "use client";
-import { PlusIcon } from "@/components/icons/PlusIcon";
-import { XIcon } from "@/components/icons/XIcon";
-import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import CurrencySelect from "@/components/ui/currencySelect";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { CurrencyOption } from "@/lib/currency";
-import { postData } from "@/lib/utils";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { useOverlay } from "@/app/context/OverlayContext";
-import RecentBills from "@/components/ui/recentBills";
 
-const STEP = {
-  INPUT_NEW_BILL: "INPUT_NEW_BILL",
-  COMFIRM_NEW_BILL: "COMFIRM_NEW_BILL",
-};
+import { ArrowLeft, ArrowRight, Plus, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import CurrencySelect from "@/components/ui/currencySelect";
+import { InlineError, PendingButton } from "@/components/ui/feedback";
+import { fieldErrorProps, FormField } from "@/components/ui/formField";
+import { Input } from "@/components/ui/input";
+import { requestErrorKey, sendData } from "@/lib/apiClient";
+import type { CurrencyOption } from "@/lib/currency";
 
 export default function CreateBillForm({ currencyOptions }: { currencyOptions: CurrencyOption[] }) {
-  const t = useTranslations("CreateBill");
-  const participantInputRef = useRef<HTMLInputElement>(null);
-  const [step, setStep] = useState(STEP.INPUT_NEW_BILL);
-  const [participants, setParticipants] = useState<string[]>([]);
-  const [newParticipantName, setNewParticipantName] = useState("");
-  const [billName, setBillName] = useState("");
-  const [currencyMode, setCurrencyMode] = useState<"single" | "multi">("single");
-  const [singleCurrency, setSingleCurrency] = useState("JPY");
-  const [multiCurrencies, setMultiCurrencies] = useState<string[]>([]);
-  const [currencyToAdd, setCurrencyToAdd] = useState("");
+  const t = useTranslations("Create");
+  const common = useTranslations("Common");
   const router = useRouter();
-  const { showOverlay } = useOverlay();
+  const submitting = useRef(false);
+  const [name, setName] = useState("");
+  const [members, setMembers] = useState<string[]>([]);
+  const [newMember, setNewMember] = useState("");
+  const [mode, setMode] = useState<"single" | "multi">("single");
+  const [single, setSingle] = useState("JPY");
+  const [currencies, setCurrencies] = useState<string[]>([]);
+  const [newCurrency, setNewCurrency] = useState("");
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [createdId, setCreatedId] = useState<string>();
+  const [error, setError] = useState<ReturnType<typeof requestErrorKey>>();
 
-  function addParticipant(name: string) {
-    if (name.length === 0) {
-      showOverlay(t("participantNameRequired"));
-      return;
-    }
-    setParticipants([...participants, name]);
-    setNewParticipantName("");
-    participantInputRef.current?.focus();
+  const pendingMember = newMember.trim();
+  const selectedCurrencies = mode === "single" ? [single] : [...currencies, ...(newCurrency ? [newCurrency] : [])];
+  const nameError = checked && !name.trim() ? t("nameRequired") : undefined;
+  const memberError = checked && !members.length && !pendingMember ? t("memberRequired") : undefined;
+  const currencyError = checked && mode === "multi" && selectedCurrencies.length < 2 ? t("twoCurrencies") : undefined;
+
+  function addMember() {
+    if (!pendingMember || members.length >= 50) return;
+    setMembers([...members, pendingMember]);
+    setNewMember("");
+    document.getElementById("member-name")?.focus();
   }
 
-  function removeParticipant(indexToRemove: number) {
-    setParticipants(participants.filter((_, index) => index !== indexToRemove));
+  function addCurrency() {
+    if (!newCurrency) return;
+    setCurrencies([...currencies, newCurrency]);
+    setNewCurrency("");
+    document.getElementById("group-currencies")?.focus();
   }
 
-  function confirmNewBillForm() {
-    if (billName.length === 0) {
-      showOverlay(t("groupNameRequired"));
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || createdId) return;
+    setChecked(true);
+    const people = [...members, ...(pendingMember ? [pendingMember] : [])];
+    if (!name.trim() || !people.length || (mode === "multi" && selectedCurrencies.length < 2)) {
+      const id = !name.trim() ? "group-name" : !people.length ? "member-name" : "group-currencies";
+      document.getElementById(id)?.focus();
       return;
     }
-    if (participants.length === 0) {
-      showOverlay(t("atLeastOneParticipant"));
-      return;
-    }
-    if (currencyMode === "multi" && multiCurrencies.length < 2) {
-      showOverlay(t("atLeastTwoCurrencies"));
-      return;
-    }
-    setStep(STEP.COMFIRM_NEW_BILL);
-  }
 
-  async function sendCreateBillRequest() {
-    const data = {
-      bill_name: billName,
-      participants,
-      currency_mode: currencyMode,
-      currencies: currencyMode === "multi" ? multiCurrencies : [singleCurrency],
-    };
+    submitting.current = true;
+    setBusy(true);
+    setError(undefined);
     try {
-      const { bill_id: billId } = await postData<{ bill_id: string }>(
-        "/api/bill",
-        data
-      );
-      if (!billId) {
-        showOverlay(t("creationFailed"));
-        return;
-      }
-      router.push(`/bill/${billId}`);
-    } catch (e) {
-      showOverlay(t("creationError"));
+      const result = await sendData<{ bill_id: string }>("/api/bill", {
+        bill_name: name.trim(),
+        participants: people,
+        currency_mode: mode,
+        currencies: selectedCurrencies,
+      });
+      if (!result?.bill_id) throw new Error("Missing group id");
+      setCreatedId(result.bill_id);
+      router.push(`/bill/${result.bill_id}`);
+    } catch (failure) {
+      setError(requestErrorKey(failure));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   }
 
   return (
-    <main className="flex-1 overflow-auto p-4 sm:p-6">
-      <div className="mx-auto max-w-md">
-        {step === STEP.INPUT_NEW_BILL ? (
-          <>
-            <Card className="mb-6">
-              <CardHeader className="pb-0">
-                <CardTitle>{t("newBillTitle")}</CardTitle>
-                <CardDescription>{t("newBillDescription")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">{t("billNameLabel")}</Label>
-                  <Input
-                    id="name"
-                    value={billName}
-                    onChange={(event) => setBillName(event.target.value)}
-                    placeholder={t("billNamePlaceholder")}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="currency-mode">{t("currencyModeLabel")}</Label>
-                  <Select
-                    value={currencyMode}
-                    onValueChange={(value) => setCurrencyMode(value === "multi" ? "multi" : "single")}
-                  >
-                    <SelectTrigger id="currency-mode">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="single">{t("singleCurrencyMode")}</SelectItem>
-                      <SelectItem value="multi">{t("multiCurrencyMode")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {currencyMode === "single" ? (
-                  <div className="space-y-2">
-                    <Label htmlFor="single-currency">{t("currencyLabel")}</Label>
-                    <CurrencySelect
-                      id="single-currency"
-                      options={currencyOptions}
-                      value={singleCurrency}
-                      onChange={(event) => setSingleCurrency(event.target.value)}
-                    />
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <Label htmlFor="add-currency">{t("supportedCurrencies")}</Label>
-                    <p id="currency-help" className="text-sm text-gray-500 dark:text-gray-400">
-                      {t("multiCurrencyHelp")}
-                    </p>
-                    <div className="flex gap-2">
-                      <CurrencySelect
-                        id="add-currency"
-                        aria-describedby="currency-help"
-                        options={currencyOptions.filter(({ code }) => !multiCurrencies.includes(code))}
-                        placeholder={t("selectCurrency")}
-                        value={currencyToAdd}
-                        onChange={(event) => setCurrencyToAdd(event.target.value)}
-                      />
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="shrink-0"
-                        disabled={!currencyToAdd}
-                        onClick={() => {
-                          setMultiCurrencies((currencies) =>
-                            currencies.includes(currencyToAdd) ? currencies : [...currencies, currencyToAdd]
-                          );
-                          setCurrencyToAdd("");
-                        }}
-                      >
-                        <PlusIcon className="h-4 w-4" />
-                        <span className="sr-only">{t("addCurrency")}</span>
-                      </Button>
-                    </div>
-                    <ul className="flex flex-wrap gap-2">
-                      {multiCurrencies.map((code) => (
-                        <li key={code} className="flex items-center gap-1 rounded-md border px-2 text-sm">
-                          {code}
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7"
-                            aria-label={t("removeCurrency", { code })}
-                            onClick={() => setMultiCurrencies((currencies) => currencies.filter((item) => item !== code))}
-                          >
-                            <XIcon className="h-4 w-4" />
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="participants">{t("participantsLabel")}</Label>
-                  <div className="grid gap-2">
-                    <div className="flex items-center gap-2 pb-2">
-                      <Input
-                        id="participants"
-                        ref={participantInputRef}
-                        value={newParticipantName}
-                        onChange={(event) =>
-                          setNewParticipantName(event.target.value)
-                        }
-                        placeholder={t("addParticipant")}
-                      />
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        onClick={() => addParticipant(newParticipantName)}
-                      >
-                        <PlusIcon className="h-4 w-4" />
-                        <span className="sr-only">{t("addParticipant")}</span>
-                      </Button>
-                    </div>
+    <main id="main" className="shell max-w-5xl py-8 sm:py-12">
+      <Link href="/" className="mb-6 inline-flex items-center gap-2 rounded text-sm font-medium muted hover:underline">
+        <ArrowLeft className="size-4" aria-hidden="true" />{common("home")}
+      </Link>
+      <header className="mb-7">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("title")}</h1>
+        <p className="muted mt-2 text-sm sm:text-base">{t("intro")}</p>
+      </header>
 
-                    {participants.map((participant, index) => {
-                      return (
-                        <div
-                          className="flex items-center justify-between"
-                          key={`participant_${index}`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <Avatar
-                              className="h-8 w-8 text-white"
-                              username={participant}
-                            />
-                            <span className="font-medium">{participant}</span>
-                          </div>
-                          <Button
-                            size="icon"
-                            variant="outline"
-                            onClick={() => removeParticipant(index)}
-                          >
-                            <XIcon className="h-4 w-4" />
-                            <span className="sr-only">
-                              {t("removeParticipant")}
-                            </span>
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button className="w-full" onClick={() => confirmNewBillForm()}>
-                  {t("nextButton")}
-                </Button>
-              </CardFooter>
-            </Card>
-            <RecentBills />
-          </>
-        ) : null}
-        {step === STEP.COMFIRM_NEW_BILL ? (
-          <Card>
-            <CardHeader className="pb-0">
-              <CardTitle>{t("billTitle", { billName })}</CardTitle>
-              <CardDescription>
-                {t("billDescription", { participants: participants.length })}
-              </CardDescription>
-              <CardDescription>
-                {currencyMode === "multi" ? t("multiCurrencyMode") : t("singleCurrencyMode")}
-                {" · "}
-                {(currencyMode === "multi" ? multiCurrencies : [singleCurrency]).join(" / ")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4">
-                {participants.map((participant, index) => (
-                  <div
-                    className="flex items-center justify-between"
-                    key={`participant_list_${index}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Avatar
-                        className="h-8 w-8 text-white"
-                        username={participant}
-                      />
-                      <span className="font-medium">{participant}</span>
-                    </div>
-                  </div>
+      <form noValidate onSubmit={create} aria-busy={busy}>
+        <fieldset disabled={busy || !!createdId} className="grid min-w-0 items-start gap-4 md:grid-cols-2">
+          <legend className="sr-only">{t("title")}</legend>
+          <section className="panel grid gap-5 p-5 sm:p-6">
+            <h2 className="text-base font-semibold">{t("details")}</h2>
+            <FormField id="group-name" label={t("name")} error={nameError}>
+              <Input id="group-name" maxLength={50} value={name} placeholder={t("nameExample")}
+                onChange={(event) => setName(event.target.value)} {...fieldErrorProps("group-name", nameError)} />
+            </FormField>
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-semibold">{t("currencyMode")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["single", "multi"] as const).map((value) => (
+                  <label key={value} className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-medium has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-50 dark:border-stone-700 dark:has-[:checked]:border-emerald-400 dark:has-[:checked]:bg-emerald-950">
+                    <input type="radio" name="currency-mode" className="size-4 shrink-0 accent-emerald-700 dark:accent-emerald-300"
+                      checked={mode === value} onChange={() => setMode(value)} />
+                    {t(value)}
+                  </label>
                 ))}
               </div>
-            </CardContent>
-            <CardFooter className="gap-2">
-              <Button variant="outline" onClick={() => setStep(STEP.INPUT_NEW_BILL)}>
-                {t("backButton")}
-              </Button>
-              <Button
-                className="w-full"
-                onClick={() => sendCreateBillRequest()}
-              >
-                {t("createNewBillButton")}
-              </Button>
-            </CardFooter>
-          </Card>
-        ) : null}
-      </div>
+            </fieldset>
+            {mode === "single" ? (
+              <FormField id="group-currency" label={t("currency")}>
+                <CurrencySelect id="group-currency" value={single} options={currencyOptions} onChange={(event) => setSingle(event.target.value)} />
+              </FormField>
+            ) : (
+              <FormField id="group-currencies" label={t("currencies")} hint={t("currencyHint")} error={currencyError}>
+                <div className="flex gap-2">
+                  <CurrencySelect id="group-currencies" value={newCurrency} options={currencyOptions.filter(({ code }) => !currencies.includes(code))}
+                    onChange={(event) => setNewCurrency(event.target.value)} placeholder={common("chooseCurrency")} {...fieldErrorProps("group-currencies", currencyError, true)} />
+                  <Button type="button" size="icon" variant="outline" onClick={addCurrency} disabled={!newCurrency} aria-label={t("addCurrency")}>
+                    <Plus className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+                {currencies.length > 0 && <ul className="flex flex-wrap gap-2">
+                  {currencies.map((code) => (
+                    <li key={code} className="flex items-center gap-1 rounded-full bg-emerald-50 py-0.5 pl-3 pr-1 text-sm font-semibold text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100">
+                      {code}
+                      <Button type="button" size="icon" variant="ghost" className="size-8 rounded-full" aria-label={t("remove", { name: code })}
+                        onClick={() => setCurrencies(currencies.filter((item) => item !== code))}>
+                        <X className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>}
+              </FormField>
+            )}
+          </section>
+
+          <section className="panel grid gap-4 p-5 sm:p-6">
+            <div>
+              <h2 className="text-base font-semibold">{t("members")}</h2>
+              <p className="muted mt-1 text-sm">{t("membersHint")}</p>
+            </div>
+            <FormField id="member-name" label={t("memberName")} error={memberError}>
+              <div className="flex gap-2">
+                <Input id="member-name" value={newMember} maxLength={50} disabled={members.length >= 50} placeholder={t("memberExample")}
+                  {...fieldErrorProps("member-name", memberError)}
+                  onChange={(event) => setNewMember(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                      event.preventDefault();
+                      addMember();
+                    }
+                  }} />
+                <Button type="button" size="icon" variant="outline" disabled={!pendingMember || members.length >= 50}
+                  aria-label={t("addMember")} onClick={addMember}><Plus className="size-4" aria-hidden="true" /></Button>
+              </div>
+            </FormField>
+            {members.length >= 50 && <p className="text-sm muted">{t("memberLimit")}</p>}
+            {members.length > 0 && <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+              {members.map((member, index) => (
+                <li key={`${member}-${index}`} className="flex min-h-11 items-center justify-between gap-2 py-1">
+                  <span className="min-w-0 break-words text-sm font-medium">{member}</span>
+                  <Button type="button" size="icon" variant="ghost" className="size-9" aria-label={t("remove", { name: member })}
+                    onClick={() => setMembers(members.filter((_, i) => i !== index))}>
+                    <X className="size-4" aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>}
+          </section>
+        </fieldset>
+        <div className="mt-5 grid gap-3">
+          {error && <InlineError><strong>{t("createFailed")}</strong> {common(error)}</InlineError>}
+          {createdId ? (
+            <Button asChild size="lg" className="sm:justify-self-end"><Link href={`/bill/${createdId}`}>{t("openGroup")}</Link></Button>
+          ) : (
+            <PendingButton type="submit" size="lg" pending={busy} pendingLabel={t("creating")} className="sm:justify-self-end">
+              {t("submit")}<ArrowRight className="size-4" aria-hidden="true" />
+            </PendingButton>
+          )}
+        </div>
+      </form>
     </main>
   );
 }

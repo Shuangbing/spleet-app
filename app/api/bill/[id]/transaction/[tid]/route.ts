@@ -1,6 +1,6 @@
 
 import { RedisClient, type Bill } from "@/lib/redis";
-import { createFailedNextResponse, createSuccessNextResponse } from "@/lib/utils";
+import { createFailedNextResponse, createSuccessNextResponse } from "@/lib/apiResponse";
 import { transactionInput } from "@/lib/billInput";
 
 const redisClient = new RedisClient();
@@ -14,16 +14,16 @@ export async function POST(req: Request,
   const currentBill = await redisClient.getBill<Bill>(billId)
 
   if (!currentBill) {
-    return createFailedNextResponse({ message: 'bill not found' })
+    return createFailedNextResponse({ message: 'bill not found', status: 404 })
   }
 
   const currentTransaction = currentBill.transactions.find(transaction => transaction.id === transactionId)
 
   if (!currentTransaction) {
-    return createFailedNextResponse({ message: 'transaction not found' })
+    return createFailedNextResponse({ message: 'transaction not found', status: 404 })
   }
 
-  const response = transactionInput(currentBill).safeParse(await req.json());
+  const response = transactionInput(currentBill).safeParse(await req.json().catch(() => null));
 
   if (!response.success) {
     const { errors } = response.error;
@@ -58,13 +58,13 @@ export async function DELETE(req: Request,
   const currentBill = await redisClient.getBill<Bill>(billId)
 
   if (!currentBill) {
-    return createFailedNextResponse({ message: 'bill not found' })
+    return createFailedNextResponse({ message: 'bill not found', status: 404 })
   }
 
   const currentTransaction = currentBill.transactions.find(transaction => transaction.id === transactionId)
 
   if (!currentTransaction) {
-    return createFailedNextResponse({ message: 'transaction not found' })
+    return createFailedNextResponse({ message: 'transaction not found', status: 404 })
   }
 
 

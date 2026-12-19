@@ -1,42 +1,40 @@
 "use client";
+
+import { ChevronRight, Clock3 } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent } from "./card";
-import { Button } from "./button";
-import { RecentBill, getRecentBills } from "@/lib/clientUtils";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { getRecentBills, type RecentBill } from "@/lib/clientUtils";
 
-const RecentBills: React.FC = () => {
-  const t = useTranslations("CreateBill");
-  const [recentBills, setRecentBills] = useState<RecentBill[]>([]);
+export default function RecentBills() {
+  const t = useTranslations("Home");
+  const [recent, setRecent] = useState<RecentBill[] | null>(null);
 
   useEffect(() => {
-    setRecentBills(getRecentBills());
+    const sync = () => setRecent(getRecentBills());
+    sync();
+    window.addEventListener("pageshow", sync);
+    return () => window.removeEventListener("pageshow", sync);
   }, []);
 
-  return recentBills.length > 0 ? (
-    <div className="grid gap-4 mt-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{t("recentBills")}</h2>
-      </div>
-      <div className="grid">
-        {recentBills.map((bill) => {
-          return (
-            <Card key={`RecentBill-${bill.id}`} className="mb-2">
-              <CardContent className="p-4">
-                <div className="flex justify-between items-center">
-                  <p className="font-bold text-xl">{bill.name}</p>
-                  <Link href={`/bill/${bill.id}`}>
-                    <Button>{t("open")}</Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-    </div>
-  ) : null;
-};
-
-export default RecentBills;
+  return (
+    <section aria-labelledby="recent-title" className="mt-11 border-t border-stone-200 pt-6 dark:border-stone-800 sm:mt-16">
+      <h2 id="recent-title" className="mb-3 flex items-center gap-2 text-lg font-semibold">
+        <Clock3 className="size-4 muted" aria-hidden="true" />{t("recentGroups")}
+      </h2>
+      {recent === null ? (
+        <div className="panel h-14 motion-safe:animate-pulse" role="status"><span className="sr-only">{t("recentLoading")}</span></div>
+      ) : recent.length ? (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {recent.map(({ id, name }) => (
+            <li key={id}>
+              <Link href={`/bill/${id}`} className="panel flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold transition-colors hover:border-emerald-600 dark:hover:border-emerald-400">
+                <span className="min-w-0 break-words">{name}</span><ChevronRight className="size-4 shrink-0 muted" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm muted">{t("recentEmpty")}</p>}
+    </section>
+  );
+}

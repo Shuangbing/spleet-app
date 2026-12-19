@@ -1,95 +1,60 @@
-import { CalculatorIcon } from "@/components/icons/CalculatorIcon";
-import { UsersIcon } from "@/components/icons/UsersIcon";
-import { WalletIcon } from "@/components/icons/WalletIcon";
-import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Coffee, ReceiptText, TrainFront } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import RecentBills from "@/components/ui/recentBills";
 
 export default function Home() {
   const t = useTranslations("Home");
+  const examples = [
+    { name: t("exampleTrain"), amount: "JPY 3,200", Icon: TrainFront },
+    { name: t("exampleCoffee"), amount: "USD 18.50", Icon: Coffee },
+  ];
 
   return (
-    <div className="flex flex-col" style={{ minHeight: "calc(100vh - 64px)" }}>
-      <header className="w-full bg-gray-900 py-12 md:py-16 lg:py-20">
-        <div className="container mx-auto px-4 md:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 className="text-3xl font-bold text-white sm:text-4xl md:text-5xl">
-              {t("spleetTitle")}
-            </h1>
-            <h2 className="mt-2 text-xl font-bold text-white sm:text-xl md:text-2xl">
-              {t("spleetSubtitle")}
-            </h2>
-            <p className="mt-4 text-lg text-gray-400 md:text-xl">
-              {t("spleetDescription")}
-            </p>
-            <div className="mt-8">
-              <Link
-                className="inline-flex items-center justify-center rounded-md bg-blue-500 px-6 py-3 text-base font-medium text-white shadow-sm transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                href="/bill/create"
-              >
-                {t("getStartedButton")}
-              </Link>
-            </div>
-          </div>
+    <main id="main" className="shell pb-14 pt-10 sm:pb-20 sm:pt-16">
+      <section className="grid items-center gap-8 lg:grid-cols-[1.18fr_1fr] lg:gap-16">
+        <div>
+          <p className="eyebrow mb-4 inline-flex items-center gap-2 rounded-full bg-emerald-100/70 px-3 py-1.5 dark:bg-emerald-950">
+            <span className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-300" aria-hidden="true" />
+            {t("eyebrow")}
+          </p>
+          <h1 className="max-w-xl text-balance text-[clamp(2.5rem,6vw,4.5rem)] font-bold leading-[1.08] tracking-[-0.045em]">{t("headline")}</h1>
+          <p className="muted mt-5 max-w-md text-base leading-relaxed sm:text-lg">{t("intro")}</p>
+          <Button asChild size="lg" className="mt-7">
+            <Link href="/bill/create">{t("createGroup")} <ArrowRight className="size-4" aria-hidden="true" /></Link>
+          </Button>
         </div>
-      </header>
-      <main className="flex-1">
-        <section className="py-12 md:py-16 lg:py-20">
-          <div className="container mx-auto px-4 md:px-6 lg:px-8">
-            <div className="mx-auto max-w-3xl text-center">
-              <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-3xl bg-emerald-100/70 p-4 sm:p-7 dark:bg-emerald-950/65">
+          <div className="panel p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-4 dark:border-stone-800">
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                  <ReceiptText className="size-5" aria-hidden="true" />
+                </span>
                 <div>
-                  <CalculatorIcon className="mx-auto h-12 w-12 text-blue-500" />
-                  <h3 className="mt-4 text-xl font-semibold">
-                    {t("transparentSplittingTitle")}
-                  </h3>
-                  <p className="mt-2 text-gray-500">
-                    {t("transparentSplittingDescription")}
-                  </p>
-                </div>
-                <div>
-                  <WalletIcon className="mx-auto h-12 w-12 text-blue-500" />
-                  <h3 className="mt-4 text-xl font-semibold">
-                    {t("instantCalculationTitle")}
-                  </h3>
-                  <p className="mt-2 text-gray-500">
-                    {t("instantCalculationDescription")}
-                  </p>
-                </div>
-                <div>
-                  <UsersIcon className="mx-auto h-12 w-12 text-blue-500" />
-                  <h3 className="mt-4 text-xl font-semibold">
-                    {t("easyOperationTitle")}
-                  </h3>
-                  <p className="mt-2 text-gray-500">
-                    {t("easyOperationDescription")}
-                  </p>
+                  <h2 className="font-semibold">{t("exampleTitle")}</h2>
+                  <p className="muted text-xs">{t("exampleMembers")}</p>
                 </div>
               </div>
+              <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium muted dark:bg-stone-800">{t("example")}</span>
+            </div>
+            <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+              {examples.map(({ name, amount, Icon }) => (
+                <li key={amount} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span className="flex items-center gap-2"><Icon className="size-4 shrink-0 muted" aria-hidden="true" />{name}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{amount}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1 flex items-center gap-2 rounded-xl bg-stone-100 px-3 py-2.5 text-xs font-medium muted dark:bg-stone-800">
+              <ArrowUpRight className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
+              {t("exampleNote")}
             </div>
           </div>
-        </section>
-      </main>
-      <footer className="bg-gray-900 py-8">
-        <div className="container mx-auto px-4 md:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-            <p className="text-sm text-gray-400">{t("copyright")}</p>
-            <nav className="flex gap-4">
-              <Link
-                className="text-sm text-gray-400 hover:text-gray-300"
-                href="#"
-              >
-                {t("privacyPolicyLink")}
-              </Link>
-              <Link
-                className="text-sm text-gray-400 hover:text-gray-300"
-                href="#"
-              >
-                {t("contactUsLink")}
-              </Link>
-            </nav>
-          </div>
         </div>
-      </footer>
-    </div>
+      </section>
+      <RecentBills />
+    </main>
   );
 }
