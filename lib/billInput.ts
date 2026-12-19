@@ -8,7 +8,7 @@ const currencyCode = z.string().trim().toUpperCase().refine(
 );
 
 export const currencySettingsInput = z.discriminatedUnion("currency_mode", [
-  z.object({ currency_mode: z.undefined(), currencies: z.undefined() }),
+  z.object({ currency_mode: z.undefined().optional(), currencies: z.undefined().optional() }),
   z.object({ currency_mode: z.literal("single"), currencies: currencyCode.array().length(1) }),
   z.object({ currency_mode: z.literal("multi"), currencies: currencyCode.array().min(2) }),
 ]).refine(

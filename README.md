@@ -2,23 +2,18 @@ This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next
 
 ## Getting Started
 
-First, run the development server:
+Use Node.js 26.x. With nvm, the repository's `.nvmrc` selects the right major version:
 
 ```bash
+nvm install
+nvm use
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+Set `REDIS_KV_REST_API_URL` and `REDIS_KV_REST_API_TOKEN` in `.env.local` to use the group and expense APIs.
 
 ## Settlement currencies
 
@@ -28,7 +23,7 @@ when recording each expense. The group page shows payments separately for
 each currency; amounts are never converted or offset against other currencies.
 Existing groups keep their original yen settlement behavior.
 
-Run the settlement and currency validation tests with `npm test`.
+Run the project checks with `npm test`, `npm run lint`, and `npm run typecheck`.
 
 ## Learn More
 
@@ -41,6 +36,4 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+`package.json` declares Node.js 26.x for builds and functions. If an existing project still lists Node.js 20.x, set **Settings → Build and Deployment → Node.js Version** to **26.x** and redeploy. See the [Vercel Node.js version documentation](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).

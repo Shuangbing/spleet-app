@@ -3,7 +3,7 @@
 import { ArrowLeft, CircleAlert, FileQuestion, Plus, ReceiptText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import BillHeader from "@/components/ui/billHeader";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,10 @@ import { updateRecentBills } from "@/lib/clientUtils";
 import type { Bill, Transaction } from "@/lib/redis";
 import { generateSettlementGroups } from "@/lib/settlement";
 
-export default function BillPage({ params }: { params: { id: string } }) {
+export default function BillPage({ params }: { params: Promise<{ id: string }> }) {
   const t = useTranslations("Group");
   const common = useTranslations("Common");
-  const { id } = params;
+  const { id } = use(params);
   const { data, error, isValidating, mutate } = useSWR<Bill>(
     `/api/bill/${encodeURIComponent(id)}`, getData<Bill>, { shouldRetryOnError: false }
   );

@@ -44,7 +44,7 @@ test("all locales have the same message keys and their ICU messages render", () 
     assert.deepEqual(messageKeys, keys(en));
     const t = createTranslator({ locale, messages, onError: (error) => { throw error; } });
     for (const key of messageKeys) {
-      const message = t(key, { name: "Sam", count: 2, from: "Alex", to: "Sam", currency: "USD", digits: 2 });
+      const message = t(key as Parameters<typeof t>[0], { name: "Sam", count: 2, from: "Alex", to: "Sam", currency: "USD", digits: 2 });
       assert.ok(message.trim());
     }
     assert.match(t("Expense.amountPrecision", { digits: 0, currency: "JPY" }), /JPY/);

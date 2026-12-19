@@ -6,11 +6,10 @@ import { transactionInput } from "@/lib/billInput";
 const redisClient = new RedisClient();
 
 export async function POST(req: Request,
-  { params }: { params: { id: string, tid: string } }) {
+  { params }: { params: Promise<{ id: string, tid: string }> }) {
 
 
-  const billId = params.id
-  const transactionId = params.tid
+  const { id: billId, tid: transactionId } = await params
   const currentBill = await redisClient.getBill<Bill>(billId)
 
   if (!currentBill) {
@@ -26,8 +25,7 @@ export async function POST(req: Request,
   const response = transactionInput(currentBill).safeParse(await req.json().catch(() => null));
 
   if (!response.success) {
-    const { errors } = response.error;
-    const combinedMessages = errors.map(error => error.message).join(', ');
+    const combinedMessages = response.error.issues.map(issue => issue.message).join(', ');
     return createFailedNextResponse({ message: combinedMessages })
   }
 
@@ -50,11 +48,10 @@ export async function POST(req: Request,
 
 
 export async function DELETE(req: Request,
-  { params }: { params: { id: string, tid: string } }) {
+  { params }: { params: Promise<{ id: string, tid: string }> }) {
 
 
-  const billId = params.id
-  const transactionId = params.tid
+  const { id: billId, tid: transactionId } = await params
   const currentBill = await redisClient.getBill<Bill>(billId)
 
   if (!currentBill) {
