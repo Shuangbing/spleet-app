@@ -57,8 +57,14 @@ maximum long edge of 1280 px. If the JPEG exceeds 320 KiB, the browser tries
 quality 0.72 at the same dimensions and keeps the smaller version. It uploads
 the binary image directly, with a 2 MiB limit after compression.
 Images are sent to Gemini by the server and are not stored by this application.
-The API returns only `description`, `amount`, and `currency` (nullable). Review
-all values and the payer/split before saving; recognition never saves an expense.
+The API returns only `description`, `amount`, and `currency` (nullable). Scan
+descriptions use `Category(Merchant)`, at most 15 visible characters including
+parentheses, with the category in the editor's language and the merchant in its
+original language. For restaurant receipts, a legible local transaction time can
+give Breakfast (05:00–10:59), Lunch (11:00–14:59), or Dinner (17:00–21:59);
+otherwise the category stays Dining. If the merchant is unreadable, only the
+category is filled when identifiable. The scan limit does not restrict manual edits.
+Review all values and the payer/split before saving; recognition never saves an expense.
 Single-currency and legacy yen groups keep their currency. Multi-currency groups
 only switch to a detected currency already enabled for that group. No conversion
 is performed. Unreadable images, rate limits and timeouts allow retry or manual entry.

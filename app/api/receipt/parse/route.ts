@@ -1,4 +1,5 @@
 import { readReceiptBody, recognizeReceipt, receiptFailure } from "@/lib/receiptServer";
+import { resolveLocale } from "@/lib/locales";
 
 export const runtime = "nodejs";
 export const maxDuration = 40;
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   try {
     const image = await readReceiptBody(request);
     geminiStart = endPhase("body", start);
-    const data = await recognizeReceipt(image);
+    const data = await recognizeReceipt(image, resolveLocale(request.headers.get("x-receipt-locale") ?? undefined));
     endPhase("gemini", geminiStart);
     return Response.json({ result: "success", data }, { headers });
   } catch (error) {

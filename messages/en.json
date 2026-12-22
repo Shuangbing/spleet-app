@@ -95,7 +95,7 @@
     "new": "Add an expense",
     "edit": "Edit expense",
     "description": "What was it for?",
-    "descriptionExample": "e.g. Dinner",
+    "descriptionExample": "e.g. Dinner(Ichiran)",
     "descriptionRequired": "Enter a short description.",
     "amount": "Amount",
     "amountIn": "Amount ({currency})",

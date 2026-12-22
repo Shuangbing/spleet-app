@@ -73,7 +73,7 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
     const timeout = setTimeout(() => controller.abort(), 40_000);
     try {
       const image = await compressReceipt(file);
-      const receipt = await uploadReceipt(image, controller.signal);
+      const receipt = await uploadReceipt(image, controller.signal, locale);
       if (controller.signal.aborted) throw new ReceiptError("timeout");
       const patch = receiptFormPatch(receipt, bill);
       if (patch.description !== undefined) setDescription(patch.description);

@@ -95,7 +95,7 @@
     "new": "支出を追加",
     "edit": "支出を編集",
     "description": "何に使いましたか？",
-    "descriptionExample": "例：夕食代",
+    "descriptionExample": "例：夕食(一蘭)",
     "descriptionRequired": "支出の内容を入力してください。",
     "amount": "金額",
     "amountIn": "金額（{currency}）",

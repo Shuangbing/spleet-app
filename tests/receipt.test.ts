@@ -6,30 +6,58 @@ import { parseReceiptResult, readReceiptBody, receiptFailure, recognizeReceipt, 
 import type { Bill } from "../lib/redis";
 
 const base = { bill_name: "Trip", participants: [], transactions: [] };
-const receipt = { description: "Cafe", amount: 123.45, currency: "USD" };
+const extraction = { merchant: "山海食堂", category: "restaurant", transactionTime: "18:45", amount: 123.45, currency: "USD" };
+const emptyExtraction = { merchant: null, category: null, transactionTime: null, amount: null, currency: null };
+const receipt = { description: "晚餐(山海食堂)", amount: 123.45, currency: "USD" };
 const image = { mimeType: "image/jpeg", data: Buffer.from([255, 216, 255, 224]).toString("base64") };
-const request = (body: unknown) => new Request("http://localhost/api/receipt/parse", { method: "POST", body: JSON.stringify(body) });
+const request = (body: unknown) => new Request("http://localhost/api/receipt/parse", {
+  method: "POST", headers: { "Content-Type": "application/json", "X-Receipt-Locale": "zh" }, body: JSON.stringify(body),
+});
 
 test("receipt patch preserves fixed currencies and restricts multi groups", () => {
   const single: Bill = { ...base, currency_mode: "single", currencies: ["JPY"] };
   const multi: Bill = { ...base, currency_mode: "multi", currencies: ["JPY", "USD"] };
-  assert.deepEqual(receiptFormPatch(receipt, single), { description: "Cafe", amount: "123.45" });
-  assert.deepEqual(receiptFormPatch(receipt, base), { description: "Cafe", amount: "123.45" });
+  assert.deepEqual(receiptFormPatch(receipt, single), { description: receipt.description, amount: "123.45" });
+  assert.deepEqual(receiptFormPatch(receipt, base), { description: receipt.description, amount: "123.45" });
   assert.equal(receiptFormPatch(receipt, multi).currency, "USD");
   assert.equal(receiptFormPatch({ ...receipt, currency: "EUR" }, multi).currency, undefined);
   assert.deepEqual(receiptFormPatch({ description: null, amount: null, currency: null }, multi), {});
   assert.deepEqual(receiptFormPatch({ ...receipt, description: null }, multi), { amount: "123.45", currency: "USD" });
 });
 
-test("structured receipt output contains only real form fields and rejects fabricated shapes", () => {
-  assert.deepEqual(Object.keys(receiptResponseSchema.properties ?? {}).sort(), ["amount", "currency", "description"]);
-  assert.deepEqual(parseReceiptResult(JSON.stringify(receipt)), receipt);
-  assert.equal(parseReceiptResult(JSON.stringify({ ...receipt, currency: null })).currency, null);
-  for (const value of [undefined, "not json", "{}", JSON.stringify({ description: null, amount: null, currency: "JPY" }),
-    JSON.stringify({ ...receipt, items: [] }), JSON.stringify({ ...receipt, amount: -1 }),
-    JSON.stringify({ ...receipt, amount: "123" }), JSON.stringify({ ...receipt, description: "x".repeat(101) })]) {
+test("structured receipt output only exposes form fields and rejects invalid extractions", () => {
+  assert.deepEqual(Object.keys(receiptResponseSchema.properties ?? {}).sort(), ["amount", "category", "currency", "merchant", "transactionTime"]);
+  assert.deepEqual(parseReceiptResult(JSON.stringify(extraction), "zh"), receipt);
+  assert.equal(parseReceiptResult(JSON.stringify({ ...extraction, currency: null })).currency, null);
+  for (const value of [undefined, "not json", "{}", JSON.stringify({ ...emptyExtraction, currency: "JPY" }),
+    JSON.stringify({ ...extraction, items: [] }), JSON.stringify({ ...extraction, amount: -1 }),
+    JSON.stringify({ ...extraction, amount: "123" }), JSON.stringify({ ...extraction, category: "dinner" })]) {
     assert.throws(() => parseReceiptResult(value), (error: unknown) => error instanceof ReceiptError && error.code === "unreadable");
   }
+});
+
+test("meal labels use local restaurant transaction time only", () => {
+  for (const [transactionTime, label] of [
+    ["04:59", "餐饮"], ["05:00", "早餐"], ["10:59", "早餐"], ["11:00", "午餐"],
+    ["14:59", "午餐"], ["15:00", "餐饮"], ["17:00", "晚餐"], ["21:59", "晚餐"],
+    ["22:00", "餐饮"], ["24:00", "餐饮"], [null, "餐饮"],
+  ]) {
+    assert.equal(parseReceiptResult(JSON.stringify({ ...extraction, transactionTime }), "zh").description, `${label}(山海食堂)`);
+  }
+  assert.equal(parseReceiptResult(JSON.stringify({ ...extraction, category: "shopping" }), "zh").description, "购物(山海食堂)");
+  assert.equal(parseReceiptResult(JSON.stringify({ ...extraction, merchant: null }), "zh").description, "晚餐");
+  assert.equal(parseReceiptResult(JSON.stringify({ ...emptyExtraction, amount: 100 }), "zh").description, null);
+  assert.equal(parseReceiptResult(JSON.stringify(extraction), "ja").description, "夕食(山海食堂)");
+  assert.equal(parseReceiptResult(JSON.stringify(extraction), "en").description, "Dinner(山海食堂)");
+});
+
+test("long store names are shortened without cutting parentheses or Unicode characters", () => {
+  const merchant = "鹽烤海鮮料理海景餐廳𠮷(中央廣場)";
+  const { description } = parseReceiptResult(JSON.stringify({ ...extraction, merchant }), "zh");
+  assert.equal(description, "晚餐(鹽烤海鮮料理海景餐廳𠮷)");
+  assert.equal(Array.from(description ?? "").length, 15);
+  assert.equal(parseReceiptResult(JSON.stringify({ ...extraction, merchant: "🍣".repeat(20) }), "en").description,
+    `Dinner(${"🍣".repeat(7)})`);
 });
 
 test("image resizing caps the long edge without upscaling", () => {
@@ -85,12 +113,12 @@ test("browser uploads the image blob and reads the recognition result", async (t
     }
     const payload = JSON.parse(String(init?.body));
     assert.deepEqual(payload.contents[0].parts[0].inlineData, image);
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(extraction) }] } }] });
   });
   const oldKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = "test-key";
   try {
-    assert.deepEqual(await uploadReceipt(jpeg, controller.signal), receipt);
+    assert.deepEqual(await uploadReceipt(jpeg, controller.signal, "zh"), receipt);
     assert.equal(fetchMock.mock.callCount(), 2);
   } finally {
     if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
@@ -104,20 +132,20 @@ test("Gemini failures map to friendly codes without leaking provider errors", ()
   assert.deepEqual(receiptFailure(new Error("API key secret")), { status: 503, code: "service" });
 });
 
-test("Gemini SDK sends only minimal schema and supports model override", async (t) => {
+test("Gemini SDK sends receipt extraction schema and supports model override", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     assert.ok(url.includes("test-receipt-model"));
     const body = JSON.parse(String(init?.body));
     assert.equal(body.generationConfig.responseMimeType, "application/json");
-    assert.deepEqual(Object.keys(body.generationConfig.responseSchema.properties).sort(), ["amount", "currency", "description"]);
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
+    assert.deepEqual(Object.keys(body.generationConfig.responseSchema.properties).sort(), ["amount", "category", "currency", "merchant", "transactionTime"]);
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(extraction) }] } }] });
   });
   const oldKey = process.env.GEMINI_API_KEY;
   const oldModel = process.env.GEMINI_MODEL;
   process.env.GEMINI_API_KEY = "test-key";
   process.env.GEMINI_MODEL = "test-receipt-model";
-  try { assert.deepEqual(await recognizeReceipt(image), receipt); }
+  try { assert.deepEqual(await recognizeReceipt(image, "zh"), receipt); }
   finally {
     if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
     if (oldModel === undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL = oldModel;
@@ -136,7 +164,7 @@ test("receipt route returns a minimal success envelope and maps SDK failures", a
     const outcome = outcomes.shift();
     if (outcome === "timeout") throw new DOMException("timed out", "TimeoutError");
     if (outcome === "rateLimit") return Response.json({ error: { code: 429, message: "provider private details", status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
-    const data = outcome === "unreadable" ? { description: null, amount: null, currency: null } : receipt;
+    const data = outcome === "unreadable" ? emptyExtraction : extraction;
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
   });
   try {

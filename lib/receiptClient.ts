@@ -38,11 +38,11 @@ export async function compressReceipt(file: File): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export async function uploadReceipt(blob: Blob, signal: AbortSignal) {
+export async function uploadReceipt(blob: Blob, signal: AbortSignal, locale: string) {
   let response;
   try {
     response = await fetch("/api/receipt/parse", {
-      method: "POST", headers: { "Content-Type": blob.type },
+      method: "POST", headers: { "Content-Type": blob.type, "X-Receipt-Locale": locale },
       body: blob, signal,
     });
   } catch {

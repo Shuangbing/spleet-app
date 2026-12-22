@@ -95,7 +95,7 @@
     "new": "记一笔支出",
     "edit": "编辑支出",
     "description": "这笔钱花在哪儿？",
-    "descriptionExample": "例如：晚餐",
+    "descriptionExample": "例如：晚餐(一兰)",
     "descriptionRequired": "请简单写一下这笔支出的用途。",
     "amount": "金额",
     "amountIn": "金额（{currency}）",
