@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_RECEIPT_BODY, MAX_RECEIPT_BYTES, ReceiptError, receiptFormPatch, receiptImageSize } from "../lib/receipt";
+import { uploadReceipt } from "../lib/receiptClient";
 import { parseReceiptResult, readReceiptBody, receiptFailure, recognizeReceipt, receiptResponseSchema } from "../lib/receiptServer";
 import type { Bill } from "../lib/redis";
 
@@ -55,6 +56,47 @@ test("upload stream is bounded even without Content-Length", async () => {
   await assert.rejects(readReceiptBody(declared), ReceiptError);
 });
 
+test("binary image uploads retain MIME and signature checks and have a raw byte limit", async () => {
+  const binary = (body: Uint8Array<ArrayBuffer>, mimeType = "image/jpeg") => new Request("http://localhost", {
+    method: "POST", headers: { "Content-Type": mimeType }, body,
+  });
+  const jpeg = Uint8Array.from(Buffer.from(image.data, "base64"));
+  assert.deepEqual(await readReceiptBody(binary(jpeg)), image);
+  for (const mimeType of ["image/png", "image/webp", "image/gif"]) {
+    await assert.rejects(readReceiptBody(binary(jpeg, mimeType)), { code: "format" });
+  }
+  const big = new Uint8Array(MAX_RECEIPT_BYTES + 1);
+  big.set(jpeg);
+  await assert.rejects(readReceiptBody(binary(big)), { code: "tooLarge" });
+  const declared = binary(jpeg);
+  declared.headers.set("content-length", String(big.length));
+  await assert.rejects(readReceiptBody(declared), { code: "tooLarge" });
+});
+
+test("browser uploads the image blob and reads the recognition result", async (t) => {
+  const { POST } = await import("../app/api/receipt/parse/route");
+  const jpeg = new Blob([Uint8Array.from(Buffer.from(image.data, "base64"))], { type: image.mimeType });
+  const controller = new AbortController();
+  const fetchMock = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input === "/api/receipt/parse") {
+      assert.equal(init?.body, jpeg);
+      assert.equal(init?.signal, controller.signal);
+      return POST(new Request("http://localhost/api/receipt/parse", init));
+    }
+    const payload = JSON.parse(String(init?.body));
+    assert.deepEqual(payload.contents[0].parts[0].inlineData, image);
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] });
+  });
+  const oldKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key";
+  try {
+    assert.deepEqual(await uploadReceipt(jpeg, controller.signal), receipt);
+    assert.equal(fetchMock.mock.callCount(), 2);
+  } finally {
+    if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
+  }
+});
+
 test("Gemini failures map to friendly codes without leaking provider errors", () => {
   assert.deepEqual(receiptFailure({ status: 429, message: "secret" }), { status: 429, code: "rateLimit" });
   assert.deepEqual(receiptFailure(new DOMException("aborted", "TimeoutError")), { status: 504, code: "timeout" });
@@ -100,16 +142,20 @@ test("receipt route returns a minimal success envelope and maps SDK failures", a
   try {
     const response = await POST(request(image));
     assert.equal(response.status, 200);
+    assert.match(response.headers.get("server-timing") ?? "", /^body;dur=[\d.]+, gemini;dur=[\d.]+$/);
     assert.deepEqual(await response.json(), { result: "success", data: receipt });
     for (const [status, code] of [[429, "rateLimit"], [422, "unreadable"], [504, "timeout"]]) {
       const failure = await POST(request(image));
       assert.equal(failure.status, status);
+      assert.match(failure.headers.get("server-timing") ?? "", /gemini;dur=[\d.]+/);
       assert.deepEqual(await failure.json(), { result: "failed", code });
     }
     assert.equal(fetchMock.mock.callCount(), 4, "rate limit responses must not trigger retries");
     delete process.env.GEMINI_API_KEY;
     assert.equal((await POST(request(image))).status, 503);
-    assert.equal((await POST(request({ ...image, mimeType: "application/pdf" }))).status, 400);
+    const invalid = await POST(request({ ...image, mimeType: "application/pdf" }));
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.headers.get("server-timing") ?? "", /^body;dur=[\d.]+$/);
   } finally {
     if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
     if (oldModel === undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL = oldModel;

@@ -53,7 +53,9 @@ default is unavailable. Never prefix the API key with `NEXT_PUBLIC_` or commit i
 
 In the expense editor, use **Scan receipt** to take a photo or choose JPEG, PNG,
 or WebP (up to 20 MB). The browser compresses it to JPEG at quality 0.8 with a
-maximum long edge of 1280 px; uploads are limited to 2 MB after compression.
+maximum long edge of 1280 px. If the JPEG exceeds 320 KiB, the browser tries
+quality 0.72 at the same dimensions and keeps the smaller version. It uploads
+the binary image directly, with a 2 MiB limit after compression.
 Images are sent to Gemini by the server and are not stored by this application.
 The API returns only `description`, `amount`, and `currency` (nullable). Review
 all values and the payer/split before saving; recognition never saves an expense.
@@ -64,3 +66,8 @@ The server uses a 30-second Gemini timeout without retries; deployments should
 allow the receipt route to run for 40 seconds. Like the existing public group APIs,
 this endpoint has no account authentication; configure hosting-level rate limits
 for public deployments according to your Gemini quota.
+
+To diagnose slow scans, inspect the receipt request in the browser Network
+panel. Its `Server-Timing` header separates server body reading/validation
+(`body`) from the Gemini request and result parsing (`gemini`). The body timing
+does not necessarily include upload time buffered before the route starts.

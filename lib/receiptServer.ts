@@ -12,8 +12,8 @@ export const receiptResponseSchema: Schema = {
   required: ["description", "amount", "currency"],
 };
 
-export async function readReceiptBody(request: Request) {
-  if (Number(request.headers.get("content-length")) > MAX_RECEIPT_BODY) throw new ReceiptError("tooLarge");
+async function readBoundedBody(request: Request, limit: number) {
+  if (Number(request.headers.get("content-length")) > limit) throw new ReceiptError("tooLarge");
   if (!request.body) throw new ReceiptError("format");
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -23,27 +23,47 @@ export async function readReceiptBody(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_RECEIPT_BODY) {
+      if (size > limit) {
         await reader.cancel();
         throw new ReceiptError("tooLarge");
       }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
+  return Buffer.concat(chunks, size);
+}
+
+type ReceiptMimeType = typeof RECEIPT_TYPES[number];
+
+function checkReceiptImage(bytes: Buffer, mimeType: ReceiptMimeType) {
+  if (bytes.length > MAX_RECEIPT_BYTES) throw new ReceiptError("tooLarge");
+  const matches = mimeType === "image/jpeg" ? bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) :
+    mimeType === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
+    bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+  if (!matches) throw new ReceiptError("format");
+}
+
+export async function readReceiptBody(request: Request) {
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  const mimeType = RECEIPT_TYPES.find((type) => type === contentType);
+  if (mimeType) {
+    const bytes = await readBoundedBody(request, MAX_RECEIPT_BYTES);
+    checkReceiptImage(bytes, mimeType);
+    return { mimeType, data: bytes.toString("base64") };
+  }
+
+  // Accept JSON from older tabs that still have the previous uploader loaded.
+  const raw = await readBoundedBody(request, MAX_RECEIPT_BODY);
   let body;
-  try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  try { body = JSON.parse(raw.toString("utf8")); }
   catch { throw new ReceiptError("format"); }
   if (!body || !RECEIPT_TYPES.includes(body.mimeType) || typeof body.data !== "string" ||
     !body.data.length || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body.data)) {
     throw new ReceiptError("format");
   }
   const bytes = Buffer.from(body.data, "base64");
-  if (bytes.length > MAX_RECEIPT_BYTES) throw new ReceiptError("tooLarge");
-  const matches = body.mimeType === "image/jpeg" ? bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) :
-    body.mimeType === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
-    bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
-  if (!matches) throw new ReceiptError("format");
-  return { mimeType: body.mimeType as string, data: body.data as string };
+  checkReceiptImage(bytes, body.mimeType);
+  return { mimeType: body.mimeType as ReceiptMimeType, data: body.data };
 }
 
 export function parseReceiptResult(text: string | undefined) {

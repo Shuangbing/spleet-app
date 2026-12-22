@@ -1,1 +1,156 @@
-26
+[183] URL = https://api.flightyapp.com/v1/sync/full?token={token}
+Request
+POST /v1/sync/full?token=token={token} HTTP/1.1
+Host: api.flightyapp.com
+Accept: application/x-protobuf
+Authorization: Bearer {token}
+
+Response
+HTTP/1.1 200 OK
+Date: Sat, 19 Dec 2026 01:43:50 GMT
+Content-Type: application/x-protobuf
+Transfer-Encoding: chunked
+Connection: keep-alive
+server: cloudflare
+geo: US
+traceparent: 00-467c14c03e7741cfc29ca30608288b9b-e030b7667b1b719d-00
+x-served-by: flighty-api-pro-6
+x-protobuf-schema: com/flighty/api/proto/response/sync_response.proto
+x-protobuf-message: com.flighty.api.proto.response.SyncResponseProto
+x-content-type-options: nosniff
+x-xss-protection: 0
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+pragma: no-cache
+expires: 0
+x-frame-options: DENY
+x-flighty-client-asn: 31898
+x-flighty-client-prefix: 129.146.162.0/24
+x-flighty-edge-tcp-rtt-ms: 142
+cf-cache-status: DYNAMIC
+Content-Encoding: gzip
+CF-RAY: a6c2b7fe1d344747-LAX
+alt-svc: h3=":443"; ma=86400
+
+<binary body. Modify it from the Body Tab>
+
+1 {
+  1: "https://api.flightyapp.com/v1/sync/full?token=${token}%3D"
+}
+2 {
+  14 {
+    1: "2185bd40-4f18-4158-bd3a-e3912da81880"
+    2 {
+      8: 0x53554f4d594e4f4e
+    }
+    3: ".$.-"
+    4 {
+      1: 1763282116
+      2: 472478000
+    }
+    5 {
+      1: 1763282116
+      2: 472478000
+    }
+    7: "WEEKLY"
+    8 {
+      1: "TOOLBAR_CTA_V4_6"
+      2: "CONTROL"
+    }
+    8 {
+      1: "CALENDAR_IMPORT_V2"
+      2: "true"
+    }
+    8 {
+      1: "COMPLETE_MAP_BANNER_POSITION_VARIANT"
+      2: "PROFILE_BOTTOM"
+    }
+    8 {
+      1: "PASSPORT_FTUE"
+      2: "true"
+    }
+    8 {
+      1: "FEATURE_ATHENS"
+      2: "true"
+    }
+    8 {
+      1: "FRIENDS_MAP_IDLE_DRIFT"
+      2: "true"
+    }
+    8 {
+      1: "FRIENDS_MAP_REGION_TOUR"
+      2: "true"
+    }
+    8 {
+      1: "WHEN_TO_LEAVE"
+      2: "true"
+    }
+    8 {
+      1: "IN_FLIGHT_CONNECTIVITY"
+      2: "true"
+    }
+    8 {
+      1: "GLASS_TOOLBAR_FD"
+      2: "true"
+    }
+    8 {
+      1: "FLIGHT_DETAILS_ACTIONS_V4_11"
+      2: "TOOLBAR_C"
+    }
+    8 {
+      1: "NOTIFICATION_POPUP_EXPERIMENT"
+      2: "VARIANT5"
+    }
+    8 {
+      1: "FLIGHT_SHARE_NUDGE_BEHAVIOR"
+      2: "CONTROL"
+    }
+    8 {
+      1: "FLIGHT_SHARE_NUDGE_COPY"
+      2: "RYAN1"
+    }
+    8 {
+      1: "FLIGHT_LIST_EMPTY_410"
+      2: "CONTROL"
+    }
+  }
+}
+2 {
+  11 {
+    1: "2185bd40-4f18-4158-bd3a-e3912da81880"
+    2: "xxxxxxxxxxxxx"
+    3 {
+      1: 1758975231
+    }
+    4 {
+      1: 1758975231
+    }
+    6: 1
+    7: 2
+    9 {
+      1: 1792085045
+      2: 164679000
+    }
+    10 {
+      1: 1797644630
+      2: 796887808
+    }
+  }
+}\
+
+制作一个小火箭的module替换response中特定的字段
+    3 {
+      1: 1758975231
+    }
+    4 {
+      1: 1758975231
+    }
+    6: 1
+    7: 2
+    9 {
+      1: 1792085045
+      2: 164679000
+    }
+    10 {
+      1: 1797644630
+      2: 796887808
+    }
