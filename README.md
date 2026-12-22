@@ -44,11 +44,11 @@ Set these server-only variables in `.env.local` (Next.js loads it automatically)
 
 ```dotenv
 GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Install dependencies with `npm ci`. `GEMINI_MODEL` is optional and overrides the
-requested default model; choose a model available to your Gemini project if the
+default model `gemini-3.5-flash-lite`; choose a model available to your Gemini project if the
 default is unavailable. Never prefix the API key with `NEXT_PUBLIC_` or commit it.
 
 In the expense editor, use **Scan receipt** to take a photo or choose JPEG, PNG,

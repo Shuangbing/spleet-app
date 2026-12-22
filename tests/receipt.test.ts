@@ -90,7 +90,7 @@ test("receipt route returns a minimal success envelope and maps SDK failures", a
   delete process.env.GEMINI_MODEL;
   const outcomes = ["success", "rateLimit", "unreadable", "timeout"];
   const fetchMock = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
-    assert.ok(String(input).includes("gemini-3.8-flash"));
+    assert.ok(String(input).includes("gemini-3.5-flash-lite"));
     const outcome = outcomes.shift();
     if (outcome === "timeout") throw new DOMException("timed out", "TimeoutError");
     if (outcome === "rateLimit") return Response.json({ error: { code: 429, message: "provider private details", status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
