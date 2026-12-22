@@ -37,3 +37,30 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ## Deploy on Vercel
 
 `package.json` declares Node.js 26.x for builds and functions. If an existing project still lists Node.js 20.x, set **Settings → Build and Deployment → Node.js Version** to **26.x** and redeploy. See the [Vercel Node.js version documentation](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
+
+## Receipt recognition
+
+Set these server-only variables in `.env.local` (Next.js loads it automatically):
+
+```dotenv
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+Install dependencies with `npm ci`. `GEMINI_MODEL` is optional and overrides the
+requested default model; choose a model available to your Gemini project if the
+default is unavailable. Never prefix the API key with `NEXT_PUBLIC_` or commit it.
+
+In the expense editor, use **Scan receipt** to take a photo or choose JPEG, PNG,
+or WebP (up to 20 MB). The browser compresses it to JPEG at quality 0.8 with a
+maximum long edge of 1280 px; uploads are limited to 2 MB after compression.
+Images are sent to Gemini by the server and are not stored by this application.
+The API returns only `description`, `amount`, and `currency` (nullable). Review
+all values and the payer/split before saving; recognition never saves an expense.
+Single-currency and legacy yen groups keep their currency. Multi-currency groups
+only switch to a detected currency already enabled for that group. No conversion
+is performed. Unreadable images, rate limits and timeouts allow retry or manual entry.
+The server uses a 30-second Gemini timeout without retries; deployments should
+allow the receipt route to run for 40 seconds. Like the existing public group APIs,
+this endpoint has no account authentication; configure hosting-level rate limits
+for public deployments according to your Gemini quota.

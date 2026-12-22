@@ -1,11 +1,13 @@
 "use client";
 
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, ReceiptText, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { requestErrorKey, sendData } from "@/lib/apiClient";
 import { getCurrencyDigits, getCurrencyOptions, toMinorUnits } from "@/lib/currency";
 import type { Bill, Transaction } from "@/lib/redis";
+import { ReceiptError, receiptFormPatch, type ReceiptErrorCode } from "@/lib/receipt";
+import { compressReceipt, uploadReceipt } from "@/lib/receiptClient";
 import { Button } from "./button";
 import CurrencySelect from "./currencySelect";
 import { InlineError, PendingButton } from "./feedback";
@@ -24,6 +26,11 @@ type EditorProps = {
 export default function TransactionEditor({ bill, billId, transaction, onCancel, onSaved }: EditorProps) {
   const t = useTranslations("Expense");
   const common = useTranslations("Common");
+  const receiptText = useTranslations("Receipt");
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const receiptController = useRef<AbortController | null>(null);
+  const [receiptError, setReceiptError] = useState<ReceiptErrorCode>();
+  const [receiptNotice, setReceiptNotice] = useState(false);
   const locale = useLocale();
   const title = useRef<HTMLHeadingElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,7 +42,7 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
   const [payer, setPayer] = useState(transaction?.payer_id ?? (bill.participants.length === 1 ? bill.participants[0].id : ""));
   const [beneficiaries, setBeneficiaries] = useState(transaction?.beneficiary_ids ?? bill.participants.map(({ id }) => id));
   const [checked, setChecked] = useState(false);
-  const [busy, setBusy] = useState<"save" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"save" | "delete" | "receipt" | null>(null);
   const [saveError, setSaveError] = useState<ReturnType<typeof requestErrorKey>>();
   const [deleteError, setDeleteError] = useState<ReturnType<typeof requestErrorKey>>();
   const currencies = useMemo(() => getCurrencyOptions(bill.currencies ?? [], locale), [bill.currencies, locale]);
@@ -50,7 +57,38 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
   const payerError = checked && !payer ? t("payerRequired") : undefined;
   const splitError = checked && !beneficiaries.length ? t("splitRequired") : undefined;
 
-  useEffect(() => { title.current?.focus(); }, []);
+  useEffect(() => {
+    title.current?.focus();
+    return () => receiptController.current?.abort();
+  }, []);
+
+  async function scanReceipt(file: File) {
+    if (running.current) return;
+    running.current = true;
+    setBusy("receipt");
+    setReceiptError(undefined);
+    setReceiptNotice(false);
+    const controller = new AbortController();
+    receiptController.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 40_000);
+    try {
+      const image = await compressReceipt(file);
+      const receipt = await uploadReceipt(image, controller.signal);
+      if (controller.signal.aborted) throw new ReceiptError("timeout");
+      const patch = receiptFormPatch(receipt, bill);
+      if (patch.description !== undefined) setDescription(patch.description);
+      if (patch.amount !== undefined) setAmount(patch.amount);
+      if (patch.currency !== undefined) setCurrency(patch.currency);
+      setReceiptNotice(true);
+    } catch (error) {
+      setReceiptError(error instanceof ReceiptError ? error.code : "service");
+    } finally {
+      clearTimeout(timeout);
+      running.current = false;
+      setBusy(null);
+      receiptController.current = null;
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -107,6 +145,19 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
         </header>
         <fieldset disabled={!!busy} className="grid min-w-0 gap-4">
           <legend className="sr-only">{t("details")}</legend>
+          <div className="grid justify-items-start gap-2">
+            <input ref={receiptInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              aria-label={receiptText("scan")} onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void scanReceipt(file);
+              }} />
+            <PendingButton type="button" variant="outline" pending={busy === "receipt"} pendingLabel={receiptText("scanning")}
+              onClick={() => receiptInput.current?.click()}>
+              <ReceiptText className="size-4" aria-hidden="true" />{receiptText("scan")}
+            </PendingButton>
+            <p className="muted text-sm">{receiptText("hint")}</p>
+          </div>
           <FormField id="expense-name" label={t("description")} error={descriptionError}>
             <Input id="expense-name" value={description} placeholder={t("descriptionExample")}
               maxLength={100} aria-required="true" onChange={(event) => setDescription(event.target.value)} {...fieldErrorProps("expense-name", descriptionError)} />
@@ -148,6 +199,9 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
             {splitError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300" id="split-error">{splitError}</p>}
           </fieldset>
         </fieldset>
+        {busy === "receipt" && <p role="status" className="mt-3 text-sm muted">{receiptText("scanning")}</p>}
+        {receiptError && <div className="mt-4"><InlineError>{receiptText(receiptError)}</InlineError></div>}
+        {receiptNotice && <p role="status" className="mt-3 text-sm muted">{receiptText("review")}</p>}
         {saveError && <div className="mt-4"><InlineError><strong>{t("saveFailed")}</strong> {common(saveError)}</InlineError></div>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={!!busy}>{common("cancel")}</Button>

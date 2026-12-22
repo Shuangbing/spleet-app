@@ -119,5 +119,17 @@
     "deleteHint": "This removes the expense from the group and recalculates who owes what.",
     "deleting": "Deleting…",
     "deleteFailed": "We couldn’t delete the expense."
+  },
+  "Receipt": {
+    "scan": "Scan receipt",
+    "scanning": "Reading receipt…",
+    "hint": "Take a photo or choose a JPEG, PNG or WebP image (up to 20 MB). The image is sent to Gemini for recognition.",
+    "review": "Details filled in. Check the amount, currency, payer and split before saving. The currency stays unchanged unless the group supports the detected currency.",
+    "format": "Choose a readable JPEG, PNG or WebP image.",
+    "tooLarge": "The image is too large. Choose a smaller image (original up to 20 MB, compressed up to 2 MB).",
+    "unreadable": "No readable receipt found. Try a clearer photo showing the final total.",
+    "rateLimit": "Gemini is receiving too many requests. Wait a moment and try again.",
+    "timeout": "Receipt recognition timed out. Please try again.",
+    "service": "Receipt recognition is unavailable. Try again later or enter the expense manually."
   }
 }
