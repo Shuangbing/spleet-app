@@ -156,7 +156,6 @@ export default function TransactionEditor({ bill, billId, transaction, onCancel,
               onClick={() => receiptInput.current?.click()}>
               <ReceiptText className="size-4" aria-hidden="true" />{receiptText("scan")}
             </PendingButton>
-            <p className="muted text-sm">{receiptText("hint")}</p>
           </div>
           <FormField id="expense-name" label={t("description")} error={descriptionError}>
             <Input id="expense-name" value={description} placeholder={t("descriptionExample")}
